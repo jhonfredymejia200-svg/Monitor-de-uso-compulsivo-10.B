@@ -1,0 +1,55 @@
+import { z } from "zod";
+
+export const inputsSchema = z.object({
+  tiempo_diario: z.number().min(0).max(1440),
+  notifs_hora: z.number().min(0).max(500),
+  sesiones_hora: z.number().min(0).max(120),
+  duracion_sesion: z.number().min(0).max(1440),
+});
+
+export type Inputs = z.infer<typeof inputsSchema>;
+
+export const WEIGHTS = {
+  tiempo_diario: 0.45,
+  notifs_hora: 0.28,
+  sesiones_hora: 0.22,
+  duracion_sesion: 0.05,
+};
+
+export const THRESHOLDS = {
+  tiempo_diario: 400,
+  notifs_hora: 10,
+  sesiones_hora: 5,
+  duracion_sesion: 30,
+};
+
+function normalize(value: number, threshold: number): number {
+  return Math.min(1, Math.max(0, value / (value + threshold * 0.5)));
+}
+
+export function calculateRisk(inputs: Inputs): number {
+  const norm_tiempo    = normalize(inputs.tiempo_diario, THRESHOLDS.tiempo_diario);
+  const norm_notifs    = normalize(inputs.notifs_hora,   THRESHOLDS.notifs_hora);
+  const norm_sesiones  = normalize(inputs.sesiones_hora, THRESHOLDS.sesiones_hora);
+  const norm_duracion  = normalize(inputs.duracion_sesion, THRESHOLDS.duracion_sesion);
+
+  const risk =
+    norm_tiempo   * WEIGHTS.tiempo_diario +
+    norm_notifs   * WEIGHTS.notifs_hora +
+    norm_sesiones * WEIGHTS.sesiones_hora +
+    norm_duracion * WEIGHTS.duracion_sesion;
+
+  return Math.min(1, Math.max(0, Math.pow(risk, 1.2)));
+}
+
+export function getRiskLevel(risk: number): "Saludable" | "Riesgo Medio" | "Alto Riesgo" {
+  if (risk > 0.8) return "Alto Riesgo";
+  if (risk > 0.5) return "Riesgo Medio";
+  return "Saludable";
+}
+
+export function getRiskMessage(risk: number): string {
+  if (risk > 0.8) return "Riesgo alto. Toma 30 minutos de descanso ahora mismo. Considera bloquear las apps sociales por un rato.";
+  if (risk > 0.5) return "Riesgo medio. Una pausa de 15 minutos te vendría bien. Respira hondo.";
+  return "Uso saludable. Sigue cuidándote así.";
+}
